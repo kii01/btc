@@ -1,62 +1,139 @@
 <!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ビットコイン リアルタイム</title>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101317"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="BTCチャート">
+<title>ビットコイン チャート</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#15181d;color:#eee;font:16px/1.5 -apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif}
-main{max-width:1000px;margin:auto;padding:16px}h1{font-size:17px;margin:0;font-weight:500;color:#bbb}h2{font-size:20px;margin:0}
-#p{font-size:42px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}.s{font-size:13px;color:#aaa}#st.bad{color:#ffb35c}
-section{margin-top:26px}.h{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.g button{min-width:48px;min-height:44px;background:none;border:1px solid #3a424c;color:#bbb;border-radius:8px;font-size:14px;margin-left:4px}
-.g button[aria-pressed=true]{background:#eee;color:#15181d}
-.l{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;margin:6px 0;font-variant-numeric:tabular-nums}.l i{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle}
-.i{font-size:13px;color:#bbb;min-height:20px;font-variant-numeric:tabular-nums}canvas{display:block;width:100%;height:340px;touch-action:pan-y}
-</style></head><body><main>
-<h1>ビットコイン（BTC/USDT）</h1><div id="p">—</div><div class="s" id="st" role="status">接続中…</div>
-<div id="c"></div>
-<p class="s">データ：Binance（1USDT≒1ドル）。2017年8月以前の月足のみYahoo Finance。足の区切りはUTC（日本時間9時）。白＝陽線、灰＝陰線。月足は対数目盛。300か月線はデータ不足のため表示されません。</p>
-</main><script>
-{const OLD=[[1409529600000,466,468,372,387],[1412121600000,387,412,289,338],[1414800000000,339,457,321,378],[1417392000000,378,384,304,320],[1420070400000,320,320,172,217],[1422748800000,217,266,212,254],[1425168000000,254,300,237,244],[1427846400000,244,262,215,236],[1430438400000,236,248,229,230],[1433116800000,230,268,221,263],[1435708800000,263,314,254,285],[1438387200000,285,286,200,230],[1441065600000,230,259,225,236],[1443657600000,236,334,236,314],[1446336000000,315,496,301,377],[1448928000000,377,469,349,431],[1451606400000,431,463,355,369],[1454284800000,369,448,368,438],[1456790400000,438,440,394,417],[1459468800000,417,468,416,448],[1462060800000,448,554,437,531],[1464739200000,531,778,526,673],[1467331200000,673,705,612,625],[1470009600000,625,626,531,575],[1472688000000,576,629,571,610],[1475280000000,610,720,609,701],[1477958400000,701,756,678,746],[1480550400000,746,979,746,964],[1483228800000,964,1191,756,970],[1485907200000,971,1200,947,1180],[1488326400000,1180,1280,904,1072],[1491004800000,1072,1348,1061,1348],[1493596800000,1348,2764,1348,2286],[1496275200000,2288,3000,2213,2481],[1498867200000,2493,2916,1843,2875],[1501545600000,2871,4736,2669,4703]];
-const API='https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT',WS='wss://data-stream.binance.vision/stream?streams=btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M';
-const MA=[[5,'#ff3b3b'],[20,'#2ecc52'],[60,'#3f8cff'],[100,'#b45cff'],[300,'#ffe11a']];
-const $=x=>document.getElementById(x),f=v=>Math.round(v).toLocaleString('ja-JP');
-const T=[['1d','日足','日線',[50,100,200]],['1w','週足','週線',[50,100,200]],['1M','月足','か月線',[36,72,150]]].map(([k,n,u,r])=>({k,n,u,r,vis:r[1],d:[],hov:null}));
-let last=0,lastPrice=0,ws,raf=0,retry=1000,live=false,busy=false;
-for(const t of T){const s=document.createElement('section');
- s.innerHTML=`<div class="h"><h2>${t.n}</h2><div class="g" role="group" aria-label="${t.n}の表示本数">${t.r.map(v=>`<button data-v="${v}" aria-pressed="${v==t.vis}">${v}本</button>`).join('')}</div></div><div class="l"></div><div class="i"></div><canvas role="img" aria-label="ビットコイン${t.n}のローソク足チャート"></canvas>`;
- $('c').append(s);t.l=s.querySelector('.l');t.i=s.querySelector('.i');t.cv=s.querySelector('canvas');
- s.querySelectorAll('button').forEach(b=>b.onclick=()=>{t.vis=+b.dataset.v;s.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x==b));t.hov=null;req()});
- const mv=e=>{t.hov=(e.clientX-t.cv.getBoundingClientRect().left);req()};
- t.cv.onpointermove=mv;t.cv.onpointerdown=mv;t.cv.onpointerleave=()=>{t.hov=null;req()};t.cv.onpointercancel=t.cv.onpointerleave}
-const req=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;T.forEach(draw)})};
-const date=(t,ms)=>{const d=new Date(ms),y=d.getUTCFullYear(),m=d.getUTCMonth()+1;return t.k=='1M'?`${y}/${m}`:`${y}/${m}/${d.getUTCDate()}`};
-function draw(t){const W=t.cv.clientWidth,H=t.cv.clientHeight,q=devicePixelRatio||1;
- if(t.cv.width!=Math.round(W*q)||t.cv.height!=Math.round(H*q)){t.cv.width=Math.round(W*q);t.cv.height=Math.round(H*q)}
- const x=t.cv.getContext('2d');x.setTransform(q,0,0,q,0,0);x.clearRect(0,0,W,H);if(!t.d.length)return;
- const N=t.d.length,n=Math.min(t.vis,N),a=N-n,D=t.d.slice(a),R=58,B=24,w=W-R,h=H-B,st=w/n;
- const ps=new Float64Array(N+1);t.d.forEach((r,i)=>ps[i+1]=ps[i]+r[4]);
- const ms=MA.map(([k])=>D.map((_,i)=>a+i+1>=k?(ps[a+i+1]-ps[a+i+1-k])/k:null));
- const all=[...D.flatMap(r=>[r[2],r[3]]),...ms.flat().filter(v=>v!=null)],log=t.k=='1M',g=log?Math.log:v=>v;
- let lo=g(Math.min(...all)),hi=g(Math.max(...all)),pd=(hi-lo)*.04||1;lo-=pd;hi+=pd;const Y=v=>h-(g(v)-lo)/(hi-lo)*h,X=i=>(i+.5)*st;
- let tk=[];if(log){for(let e=1;e<1e7;e*=10)for(const m of[1,3])tk.push(m*e)}else{const r=(hi-lo)/5,p=10**Math.floor(Math.log10(r)),s=[1,2,5,10].map(v=>v*p).find(v=>v>=r);for(let v=Math.ceil(lo/s)*s;v<hi;v+=s)tk.push(v)}
- x.font='12px sans-serif';x.textBaseline='middle';x.lineWidth=1;const lastC=D[n-1][4],ly=Y(lastC);
- for(const v of tk){const y=Y(v);if(y<6||y>h-2)continue;x.strokeStyle='#2c323a';x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke();if(Math.abs(y-ly)>15){x.fillStyle='#aaa';x.fillText(f(v),w+5,y)}}
- x.textAlign='center';x.fillStyle='#aaa';let px=-99;D.forEach((r,i)=>{if(!i)return;const d=new Date(r[0]),p=new Date(D[i-1][0]),yr=d.getUTCFullYear()!=p.getUTCFullYear(),mo=d.getUTCMonth()!=p.getUTCMonth();if((log?yr:mo)&&X(i)-px>64&&X(i)>26&&X(i)<w-20){px=X(i);x.fillText(log?d.getUTCFullYear():`${d.getUTCFullYear()}/${d.getUTCMonth()+1}`,px,h+14)}});x.textAlign='left';
- D.forEach((r,i)=>{const c=r[4]>=r[1]?'#f2f2f2':'#7f8893',cx=X(i),y1=Y(Math.max(r[1],r[4])),y2=Y(Math.min(r[1],r[4])),bw=Math.max(1,st*.68);x.strokeStyle=x.fillStyle=c;x.beginPath();x.moveTo(cx,Y(r[2]));x.lineTo(cx,Y(r[3]));x.stroke();x.fillRect(cx-bw/2,y1,bw,Math.max(1,y2-y1))});
- x.lineJoin='round';x.lineWidth=2;ms.forEach((m,j)=>{x.strokeStyle=MA[j][1];x.beginPath();let on=0;m.forEach((v,i)=>{if(v==null)return;on?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v));on=1});x.stroke()});
- x.lineWidth=1;x.strokeStyle='#888';x.setLineDash([3,4]);x.beginPath();x.moveTo(0,ly);x.lineTo(w,ly);x.stroke();x.setLineDash([]);x.fillStyle='#eee';x.fillRect(w,ly-10,R,20);x.fillStyle='#15181d';x.fillText(f(lastC),w+5,ly);
- let k=n-1;if(t.hov!=null){k=Math.max(0,Math.min(n-1,Math.floor(t.hov/st)));x.strokeStyle='#777';x.beginPath();x.moveTo(X(k),0);x.lineTo(X(k),h);x.stroke()}
- const r=D[k];t.i.textContent=`${date(t,r[0])}　始${f(r[1])} 高${f(r[2])} 安${f(r[3])} 終${f(r[4])}`;
- t.l.innerHTML=MA.map(([p,c],j)=>`<span><i style="background:${c}"></i>${p}${t.u} ${ms[j][k]==null?'—':f(ms[j][k])}</span>`).join('')}
-const row=r=>[+r[0],+r[1],+r[2],+r[3],+r[4]];
-function put(t,r){const e=t.d[t.d.length-1];if(!e)return;if(r[0]==e[0])t.d[t.d.length-1]=r;else if(r[0]>e[0])t.d.push(r)}
-function price(v){lastPrice=v;last=Date.now();$('p').textContent='$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});document.title='$'+f(v)+' ビットコイン'}
-async function get(t,lim){const c=new AbortController(),z=setTimeout(()=>c.abort(),10000);try{const r=await fetch(`${API}&interval=${t.k}&limit=${lim}`,{signal:c.signal});if(!r.ok)throw Error(r.status);return (await r.json()).map(row)}finally{clearTimeout(z)}}
-async function load(){if(busy)return;busy=true;try{await Promise.all(T.map(async t=>{let d=await get(t,1000);if(t.k=='1M'){const e=OLD[OLD.length-1][0];d=[...OLD,...d.filter(r=>r[0]>e)]}t.d=d}));price(T[0].d.at(-1)[4]);req()}catch(e){}finally{busy=false}}
-function connect(){try{ws=new WebSocket(WS)}catch(e){return}const me=ws;
- me.onmessage=e=>{const m=JSON.parse(e.data),k=m.data&&m.data.k;if(!k)return;live=true;retry=1000;const t=T.find(t=>t.k==k.i);if(t)put(t,[k.t,+k.o,+k.h,+k.l,+k.c]);price(+k.c);req()};
- me.onclose=()=>{if(ws!=me)return;live=false;setTimeout(()=>{load();connect()},retry);retry=Math.min(retry*2,30000)}}
-setInterval(async()=>{if(document.hidden)return;if(!T.every(t=>t.d.length)){load()}else if(Date.now()-last>8000&&!busy){busy=true;try{const r=await Promise.all(T.map(t=>get(t,2)));T.forEach((t,i)=>r[i].forEach(v=>put(t,v)));price(r[0].at(-1)[4]);live=false;req()}catch(e){}finally{busy=false}}},5000);
-setInterval(()=>{const s=$('st'),age=Date.now()-last,ok=last&&age<30000;s.className=ok?'s':'s bad';s.textContent=ok?`${live?'● リアルタイム':'● 約10秒ごとに更新'}　${new Date(last).toLocaleTimeString('ja-JP')}`:last?`更新が止まっています。再接続中…（最終 ${new Date(last).toLocaleTimeString('ja-JP')}）`:performance.now()>8000?'データを取得できません。通信環境を確認してください（再試行中）':'接続中…'},1000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();if(!ws||ws.readyState>1)connect()}});
-addEventListener('resize',req);load();connect()}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overscroll-behavior:none}
+body{margin:0;background:#101317;color:#eee;font:15px/1.4 -apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif;display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-user-select:none;user-select:none}
+header{padding:8px 12px 4px;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
+#nm{font-size:12px;color:#9aa3ad;flex:1 0 100%;display:flex;justify-content:space-between}
+#p{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+#ch{font-size:14px;font-variant-numeric:tabular-nums}.up{color:#ff5a5a}.dn{color:#4da3ff}
+#st.bad{color:#ffb35c}
+nav{display:flex;overflow-x:auto;border-bottom:1px solid #262c34;scrollbar-width:none;flex:none}nav::-webkit-scrollbar{display:none}
+nav button{flex:1 0 auto;min-height:44px;padding:0 11px;background:none;border:0;border-bottom:2px solid transparent;color:#9aa3ad;font:inherit;font-size:15px}
+nav button[aria-selected=true]{color:#fff;border-color:#ff9a1f;font-weight:700}
+#lg{display:flex;flex-wrap:wrap;gap:0 11px;padding:6px 12px 0;font-size:12px;font-variant-numeric:tabular-nums;min-height:40px;align-content:flex-start}
+#lg i{display:inline-block;width:11px;height:3px;margin-right:4px;vertical-align:middle;border-radius:1px}
+#i{padding:3px 12px 2px;font-size:12px;color:#ccc;font-variant-numeric:tabular-nums;min-height:38px}#i b{color:#fff;margin-right:6px}#i span{white-space:nowrap;margin-right:8px}
+#w{flex:1;min-height:300px;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#888;pointer-events:none;font-size:14px}
+#now{position:absolute;right:70px;bottom:32px;min-height:36px;padding:0 12px;border-radius:18px;border:1px solid #3a424c;background:#1b2027;color:#ddd;font:inherit;font-size:13px}
+footer{font-size:11px;color:#6f7780;padding:4px 12px 6px;flex:none}
+</style></head><body>
+<header><div id="nm"><span>ビットコイン（BTC/USDT）</span><span id="st" role="status">接続中…</span></div><div id="p">—</div><div id="ch"></div></header>
+<nav id="tabs" role="tablist" aria-label="足種"></nav>
+<div id="lg"></div><div id="i"></div>
+<div id="w"><canvas id="cv" role="img" aria-label="ビットコインのローソク足チャート"></canvas><div id="msg">読み込み中…</div><button id="now" hidden>最新へ ›</button></div>
+<footer>タップで十字カーソル／ドラッグで移動／ピンチで拡大縮小　データ：Binance（1USDT≒1ドル）、2017年7月以前の月足はYahoo Finance。時刻は日本時間、日足以上の区切りは9時。</footer>
+<script>
+{const OLD=[[1409529600000,466,468,372,387,0],[1412121600000,387,412,289,338,0],[1414800000000,339,457,321,378,0],[1417392000000,378,384,304,320,0],[1420070400000,320,320,172,217,0],[1422748800000,217,266,212,254,0],[1425168000000,254,300,237,244,0],[1427846400000,244,262,215,236,0],[1430438400000,236,248,229,230,0],[1433116800000,230,268,221,263,0],[1435708800000,263,314,254,285,0],[1438387200000,285,286,200,230,0],[1441065600000,230,259,225,236,0],[1443657600000,236,334,236,314,0],[1446336000000,315,496,301,377,0],[1448928000000,377,469,349,431,0],[1451606400000,431,463,355,369,0],[1454284800000,369,448,368,438,0],[1456790400000,438,440,394,417,0],[1459468800000,417,468,416,448,0],[1462060800000,448,554,437,531,0],[1464739200000,531,778,526,673,0],[1467331200000,673,705,612,625,0],[1470009600000,625,626,531,575,0],[1472688000000,576,629,571,610,0],[1475280000000,610,720,609,701,0],[1477958400000,701,756,678,746,0],[1480550400000,746,979,746,964,0],[1483228800000,964,1191,756,970,0],[1485907200000,971,1200,947,1180,0],[1488326400000,1180,1280,904,1072,0],[1491004800000,1072,1348,1061,1348,0],[1493596800000,1348,2764,1348,2286,0],[1496275200000,2288,3000,2213,2481,0],[1498867200000,2493,2916,1843,2875,0]];
+const API='https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT',WSU='wss://data-stream.binance.vision/stream?streams=';
+const MA=[[5,'#ff3b3b'],[10,'#2ecc52'],[20,'#3f8cff'],[30,'#36d6e7'],[50,'#b45cff'],[100,'#ff9a1f']];
+const IV={'1m':6e4,'5m':3e5,'30m':18e5,'1h':36e5,'1d':864e5,'1w':6048e5,'1M':2592e6},J=324e5,AX=64,BT=22;
+const TF=[['1m','1分','1m',1],['5m','5分','5m',1],['10m','10分','5m',2],['30m','30分','30m',1],['1h','1時間','1h',1],['1d','日足','1d',1],['1w','週足','1w',1],['1M','月足','1M',1]]
+ .map(([k,n,b,g])=>({k,n,b,g,ms:IV[b]*g,u:{'1d':'日','1w':'週','1M':'か月'}[k]||'',v:{n:k=='1M'?120:90,off:-3}}));
+const $=id=>document.getElementById(id),f=v=>Math.round(v).toLocaleString('ja-JP'),fv=v=>!v?'—':v>=100?f(v):v.toFixed(v>=10?1:2),p2=n=>String(n).padStart(2,'0');
+const B={};TF.forEach(t=>B[t.b]=B[t.b]||{d:[],more:true,busy:false,ver:0,err:0});
+let cur=TF[5],cross=null,raf=0,ws,gen=0,last=0,live=false,retry=1000,polling=false;
+try{const t=TF.find(t=>t.k==localStorage.getItem('btc_tf'));if(t)cur=t}catch(e){}
+const req=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})};
+$('tabs').innerHTML=TF.map(t=>`<button role="tab" data-k="${t.k}" aria-selected="${t==cur}">${t.n}</button>`).join('');
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)sel(TF.find(t=>t.k==b.dataset.k))};
+$('now').onclick=()=>{cur.v.off=-3;req()};
+function sel(t){if(t==cur)return;const ob=cur.b;cur=t;cross=null;
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.k==t.k));
+ document.querySelector('nav button[aria-selected=true]').scrollIntoView({inline:'nearest',block:'nearest'});
+ try{localStorage.setItem('btc_tf',t.k)}catch(e){}
+ if(!B[t.b].d.length)load(t.b);if(t.b!=ob)connect();req()}
+function data(t){const s=B[t.b];if(t.g==1)return s.d;if(t.memo&&t.mv==s.ver)return t.memo;const o=[];
+ for(const r of s.d){const k=Math.floor(r[0]/t.ms)*t.ms,e=o[o.length-1];if(e&&e[0]==k){e[2]=Math.max(e[2],r[2]);e[3]=Math.min(e[3],r[3]);e[4]=r[4];e[5]+=r[5]}else o.push([k,r[1],r[2],r[3],r[4],r[5]])}
+ t.memo=o;t.mv=s.ver;return o}
+const row=r=>[+r[0],+r[1],+r[2],+r[3],+r[4],+r[5]];
+async function get(b,lim,end){const c=new AbortController(),z=setTimeout(()=>c.abort(),10000);
+ try{const r=await fetch(`${API}&interval=${b}&limit=${lim}${end?'&endTime='+end:''}`,{signal:c.signal});if(!r.ok)throw Error(r.status);return(await r.json()).map(row)}finally{clearTimeout(z)}}
+async function load(b){const s=B[b];if(s.busy)return;s.busy=true;
+ try{let d=await get(b,1000);if(b=='1M'){const e=OLD[OLD.length-1][0];d=[...OLD,...d.filter(r=>r[0]>e)];s.more=false}else if(d.length<1000)s.more=false;
+  s.d=d;s.ver++;s.err=0;if(!last)last=Date.now();head()}catch(e){s.err=1}finally{s.busy=false;req()}}
+async function older(b){const s=B[b];if(s.busy||!s.more||!s.d.length)return;s.busy=true;
+ try{const e=s.d[0][0],d=(await get(b,1000,e-1)).filter(r=>r[0]<e);if(d.length<999)s.more=false;s.d=[...d,...s.d];s.ver++}catch(e){}finally{s.busy=false;req()}}
+function put(b,r){const s=B[b],e=s.d[s.d.length-1];if(!e)return;if(r[0]==e[0])s.d[s.d.length-1]=r;else if(r[0]>e[0])s.d.push(r);else return;s.ver++}
+function head(){const d=B['1d'].d;if(d.length<2)return;const p=d[d.length-1][4],q=d[d.length-2][4],c=p-q,s=c>=0?'+':'−';
+ $('p').textContent='$'+p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+ $('ch').textContent=`前日比 ${s}${f(Math.abs(c))}（${s}${Math.abs(c/q*100).toFixed(2)}%）`;$('ch').className=c>=0?'up':'dn';document.title='$'+f(p)+' BTC'}
+function connect(){const g=++gen;try{ws&&ws.close()}catch(e){}let s;
+ try{s=new WebSocket(WSU+[...new Set([cur.b,'1d'])].map(b=>'btcusdt@kline_'+b).join('/'))}catch(e){return}ws=s;
+ s.onmessage=e=>{if(g!=gen)return;const k=(JSON.parse(e.data).data||{}).k;if(!k)return;live=true;retry=1000;last=Date.now();
+  put(k.i,[k.t,+k.o,+k.h,+k.l,+k.c,+k.v]);if(k.i=='1d')head();req()};
+ s.onclose=()=>{if(g!=gen)return;live=false;setTimeout(()=>{if(g!=gen)return;[cur.b,'1d'].forEach(b=>{if(!B[b].d.length)load(b)});connect()},retry);retry=Math.min(retry*2,30000)}}
+setInterval(async()=>{if(document.hidden||polling)return;const bs=[...new Set([cur.b,'1d'])];bs.forEach(b=>{if(!B[b].d.length&&!B[b].busy)load(b)});
+ if(Date.now()-last>8000&&bs.every(b=>B[b].d.length)){polling=true;try{for(const b of bs)(await get(b,2)).forEach(r=>put(b,r));last=Date.now();live=false;head();req()}catch(e){}finally{polling=false}}},5000);
+setInterval(()=>{const s=$('st'),ok=last&&Date.now()-last<30000;s.className=ok?'':'bad';
+ s.textContent=ok?(live?'● リアルタイム':'● 約10秒ごとに更新'):last?'更新停止中・再接続中…':performance.now()>8000?'接続できません（再試行中）':'接続中…'},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){[cur.b,'1d'].forEach(b=>{if(!B[b].d.length)load(b)});if(!ws||ws.readyState>1)connect()}});
+function lab(t,ms){const d=new Date(ms+J),Y=d.getUTCFullYear(),M=d.getUTCMonth()+1,D=d.getUTCDate();
+ return t.k=='1M'?`${Y}/${M}`:t.ms>=864e5?`${Y}/${M}/${D}`:`${M}/${D} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`}
+function box(x,s,cx,cy,bg,fg,al){x.font='11px -apple-system,sans-serif';const tw=x.measureText(s).width+10;let l=al=='c'?cx-tw/2:cx;x.fillStyle=bg;x.fillRect(l,cy-9,tw,18);x.fillStyle=fg;x.textAlign='left';x.fillText(s,l+5,cy)}
+function draw(){const t=cur,D=data(t),cv=$('cv'),W=cv.clientWidth,H=cv.clientHeight,q=devicePixelRatio||1;
+ if(cv.width!=Math.round(W*q)||cv.height!=Math.round(H*q)){cv.width=Math.round(W*q);cv.height=Math.round(H*q)}
+ const x=cv.getContext('2d');x.setTransform(q,0,0,q,0,0);x.clearRect(0,0,W,H);
+ $('msg').textContent=D.length?'':B[t.b].err?'データを取得できません（再試行中）':'読み込み中…';
+ if(!D.length){$('i').textContent='';$('lg').innerHTML='';$('now').hidden=true;return}
+ const v=t.v,N=D.length;v.n=Math.max(15,Math.min(v.n,800));v.off=Math.max(-Math.floor(v.n*.3),Math.min(v.off,N-10));
+ const w=W-AX,ph=Math.round((H-BT)*.78),vt=ph+10,vh=H-BT-vt,st=w/v.n,s0=N-v.off-v.n,X=i=>(i-s0+.5)*st;
+ const i0=Math.max(0,Math.floor(s0)),i1=Math.min(N-1,Math.ceil(s0+v.n));if(s0<60)older(t.b);$('now').hidden=v.off<=1;
+ const ps=new Float64Array(N+1);for(let i=0;i<N;i++)ps[i+1]=ps[i]+D[i][4];const ma=(k,i)=>i+1>=k?(ps[i+1]-ps[i+1-k])/k:null;
+ let lo=1/0,hi=-1/0,vm=0;for(let i=i0;i<=i1;i++){const r=D[i];lo=Math.min(lo,r[3]);hi=Math.max(hi,r[2]);vm=Math.max(vm,r[5]);for(const[k]of MA){const m=ma(k,i);if(m!=null){lo=Math.min(lo,m);hi=Math.max(hi,m)}}}
+ const pd=(hi-lo)*.06||hi*.01;lo-=pd;hi+=pd;const Y=p=>ph-(p-lo)/(hi-lo)*ph,P=y=>lo+(ph-y)/ph*(hi-lo);
+ x.font='11px -apple-system,sans-serif';x.textBaseline='middle';x.lineWidth=1;
+ const rg=(hi-lo)/Math.max(2,ph/56),pw=10**Math.floor(Math.log10(rg)),sp=[1,2,2.5,5,10].map(z=>z*pw).find(z=>z>=rg);
+ for(let p=Math.ceil(lo/sp)*sp;p<hi;p+=sp){const y=Math.round(Y(p))+.5;x.strokeStyle='#20262d';x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke();x.fillStyle='#8c95a0';x.textAlign='left';x.fillText(f(p),w+6,y)}
+ x.strokeStyle='#262c34';x.beginPath();x.moveTo(0,vt-5.5);x.lineTo(W,vt-5.5);x.moveTo(w+.5,0);x.lineTo(w+.5,H-BT);x.moveTo(0,H-BT+.5);x.lineTo(W,H-BT+.5);x.stroke();
+ const intr=t.ms<864e5,sm=intr?([5,10,15,30,60,120,180,360,720,1440,2880,10080].find(m=>m*6e4/t.ms*st>=70)||20160):0,bk=ms=>Math.floor((ms+J)/(sm*6e4));
+ let lx=-1e9;x.textAlign='center';
+ for(let i=Math.max(i0,1);i<=i1;i++){const a=new Date(D[i][0]+J),b=new Date(D[i-1][0]+J);let s=null;
+  if(intr){if(bk(D[i][0])!=bk(D[i-1][0]))s=a.getUTCHours()+a.getUTCMinutes()==0?`${a.getUTCMonth()+1}/${a.getUTCDate()}`:`${p2(a.getUTCHours())}:${p2(a.getUTCMinutes())}`}
+  else if(t.k=='1M'){if(a.getUTCFullYear()!=b.getUTCFullYear())s=''+a.getUTCFullYear()}
+  else if(a.getUTCMonth()!=b.getUTCMonth())s=a.getUTCMonth()==0||t.k=='1w'?`${a.getUTCFullYear()}/${a.getUTCMonth()+1}`:`${a.getUTCMonth()+1}月`;
+  const px=X(i);if(s&&px-lx>=64&&px>18&&px<w-18){lx=px;const gx=Math.round(px)+.5;x.strokeStyle='#1a1f25';x.beginPath();x.moveTo(gx,0);x.lineTo(gx,H-BT);x.stroke();x.fillStyle='#8c95a0';x.fillText(s,px,H-BT/2+1)}}
+ x.save();x.beginPath();x.rect(0,0,w,H-BT);x.clip();
+ const bw=Math.max(1,Math.min(st*.7,st-1));
+ for(let i=i0;i<=i1;i++){const r=D[i],cx=Math.round(X(i))+.5,up=r[4]>=r[1];x.strokeStyle=x.fillStyle=up?'#f2f2f2':'#7f8893';
+  x.beginPath();x.moveTo(cx,Y(r[2]));x.lineTo(cx,Y(r[3]));x.stroke();const y1=Y(Math.max(r[1],r[4]));x.fillRect(cx-bw/2,y1,bw,Math.max(1,Y(Math.min(r[1],r[4]))-y1));
+  if(vm>0&&r[5]>0){const hh=r[5]/vm*(vh-4);x.fillStyle=up?'#59626d':'#363d46';x.fillRect(cx-bw/2,vt+vh-hh,bw,hh)}}
+ x.lineWidth=1.6;x.lineJoin='round';
+ for(const[k,c]of MA){x.strokeStyle=c;x.beginPath();let on=0;for(let i=Math.max(i0-1,0);i<=Math.min(i1+1,N-1);i++){const m=ma(k,i);if(m==null)continue;on?x.lineTo(X(i),Y(m)):x.moveTo(X(i),Y(m));on=1}x.stroke()}
+ const lc=D[N-1][4],ly=Y(lc);x.lineWidth=1;x.setLineDash([3,4]);x.strokeStyle='#8a8f96';x.beginPath();x.moveTo(0,ly);x.lineTo(w,ly);x.stroke();x.setLineDash([]);
+ let k=N-1;
+ if(cross){k=Math.max(i0,Math.min(i1,Math.floor(s0+cross.x/st)));const cx=Math.round(X(k))+.5;x.strokeStyle='#c8cdd3';x.setLineDash([4,3]);x.beginPath();x.moveTo(cx,0);x.lineTo(cx,H-BT);if(cross.y<ph){x.moveTo(0,Math.round(cross.y)+.5);x.lineTo(w,Math.round(cross.y)+.5)}x.stroke();x.setLineDash([])}
+ x.restore();
+ box(x,f(lc),w+1,Math.max(9,Math.min(ph-9,ly)),lc>=D[N-1][1]?'#f2f2f2':'#7f8893','#101317');
+ if(cross){if(cross.y<ph)box(x,f(P(cross.y)),w+1,cross.y,'#3f8cff','#fff');const cx=X(k);x.font='11px sans-serif';const s=lab(t,D[k][0]),tw=x.measureText(s).width+10;box(x,s,Math.max(tw/2,Math.min(w-tw/2,cx)),H-BT/2+1,'#3f8cff','#fff','c')}
+ x.textAlign='left';x.fillStyle='#6f7780';x.fillText('出来高 '+fv(vm),4,vt+6);
+ const r=D[k],dc=k>0?r[4]-D[k-1][4]:0,sg=dc>=0?'+':'−';
+ $('i').innerHTML=`<b>${lab(t,r[0])}</b><span>始 ${f(r[1])}</span><span>高 ${f(r[2])}</span><span>安 ${f(r[3])}</span><span>終 ${f(r[4])}</span><span class="${dc>=0?'up':'dn'}">${sg}${f(Math.abs(dc))}（${sg}${k>0?Math.abs(dc/D[k-1][4]*100).toFixed(2):'0.00'}%）</span><span>出来高 ${fv(r[5])}</span>`;
+ $('lg').innerHTML=MA.map(([p,c])=>{const m=ma(p,k);return`<span><i style="background:${c}"></i>${t.u?p+t.u+'線':'MA'+p} ${m==null?'—':f(m)}</span>`}).join('')}
+const cv=$('cv'),pt=new Map();let g0=null;
+const pos=e=>{const b=cv.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top}},cw=()=>cv.clientWidth-AX;
+function zoom(n,cx,b){const v=cur.v,N=data(cur).length,w=cw();n=Math.max(15,Math.min(800,n));const a=N-b.off-b.n+Math.min(cx,w)/(w/b.n);v.n=n;v.off=N-(a-Math.min(cx,w)/(w/n))-n;req()}
+cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}pt.set(e.pointerId,pos(e));const v=cur.v;
+ if(pt.size==1)g0={...pos(e),off:v.off,mv:false,cr:!!cross&&e.pointerType!='mouse',m:e.pointerType=='mouse'};
+ else if(pt.size==2){const[a,b]=[...pt.values()];g0={pinch:1,d:Math.hypot(a.x-b.x,a.y-b.y)||1,n:v.n,off:v.off,cx:(a.x+b.x)/2,mv:true}}});
+cv.addEventListener('pointermove',e=>{const p=pos(e),v=cur.v;
+ if(!pt.has(e.pointerId)){if(e.pointerType=='mouse'){cross=p;req()}return}
+ pt.set(e.pointerId,p);if(!g0)return;
+ if(g0.pinch){if(pt.size>=2){const[a,b]=[...pt.values()];zoom(g0.n*g0.d/(Math.hypot(a.x-b.x,a.y-b.y)||1),g0.cx,g0)}return}
+ const dx=p.x-g0.x;if(Math.abs(dx)+Math.abs(p.y-g0.y)>6)g0.mv=true;
+ if(g0.cr)cross=p;else if(g0.mv){v.off=g0.off+dx/(cw()/v.n);if(g0.m)cross=p}req()});
+const end=e=>{if(!pt.has(e.pointerId))return;pt.delete(e.pointerId);
+ if(g0&&!g0.mv&&!g0.pinch&&!g0.m&&!pt.size&&e.type=='pointerup'){cross=g0.cr?null:pos(e);req()}
+ if(g0&&g0.pinch&&pt.size==1){const p=[...pt.values()][0];g0={...p,off:cur.v.off,mv:true,cr:false}}if(!pt.size)g0=null};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+cv.addEventListener('pointerleave',e=>{if(e.pointerType=='mouse'&&!pt.size){cross=null;req()}});
+cv.addEventListener('wheel',e=>{e.preventDefault();const v=cur.v;zoom(v.n*(e.deltaY>0?1.15:1/1.15),pos(e).x,{n:v.n,off:v.off})},{passive:false});
+new ResizeObserver(req).observe($('w'));
+load('1d');if(cur.b!='1d')load(cur.b);connect()}
 </script></body></html>
